@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { ImageResponse } from "next/og";
 import { getSettings } from "@/lib/db";
 
@@ -8,6 +10,13 @@ export const contentType = "image/png";
 
 export default async function OpenGraphImage() {
   const settings = await getSettings();
+  let logoDataUri = "";
+  try {
+    const buf = fs.readFileSync(path.join(process.cwd(), "public", "logo.png"));
+    logoDataUri = `data:image/png;base64,${buf.toString("base64")}`;
+  } catch {
+    logoDataUri = "";
+  }
 
   return new ImageResponse(
     (
@@ -25,22 +34,32 @@ export default async function OpenGraphImage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
-          <div
-            style={{
-              width: "60px",
-              height: "60px",
-              borderRadius: "16px",
-              background: "#4f46e5",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "30px",
-              fontWeight: 700,
-              color: "#ffffff",
-            }}
-          >
-            JK
-          </div>
+          {logoDataUri ? (
+            <img
+              src={logoDataUri}
+              alt={settings.journal_name}
+              width={60}
+              height={60}
+              style={{ borderRadius: "14px", border: "1px solid rgba(255,255,255,0.2)" }}
+            />
+          ) : (
+            <div
+              style={{
+                width: "60px",
+                height: "60px",
+                borderRadius: "16px",
+                background: "#4f46e5",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "30px",
+                fontWeight: 700,
+                color: "#ffffff",
+              }}
+            >
+              JK
+            </div>
+          )}
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ fontSize: "28px", fontWeight: 700 }}>{settings.journal_name}</div>
             <div style={{ fontSize: "18px", color: "#c7d2fe" }}>Open Access Academic Repository</div>

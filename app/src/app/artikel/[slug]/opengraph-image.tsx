@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { ImageResponse } from "next/og";
 import { getArticleBySlug, getSettings } from "@/lib/db";
 
@@ -24,6 +26,13 @@ export default async function ArticleOpenGraphImage({
   const displayAuthors = authors.length > 95 ? `${authors.slice(0, 92)}...` : authors;
   const badgeLeft = article?.category_name || "Artikel Ilmiah";
   const badgeRight = article?.pub_code || article?.issue_label || settings.journal_name;
+  let logoDataUri = "";
+  try {
+    const buf = fs.readFileSync(path.join(process.cwd(), "public", "logo.png"));
+    logoDataUri = `data:image/png;base64,${buf.toString("base64")}`;
+  } catch {
+    logoDataUri = "";
+  }
 
   return new ImageResponse(
     (
@@ -42,21 +51,31 @@ export default async function ArticleOpenGraphImage({
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-            <div
-              style={{
-                width: "48px",
-                height: "48px",
-                borderRadius: "12px",
-                background: "#4f46e5",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: "24px",
-                fontWeight: 700,
-              }}
-            >
-              JK
-            </div>
+            {logoDataUri ? (
+              <img
+                src={logoDataUri}
+                alt={settings.journal_name}
+                width={48}
+                height={48}
+                style={{ borderRadius: "12px", border: "1px solid rgba(255,255,255,0.2)" }}
+              />
+            ) : (
+              <div
+                style={{
+                  width: "48px",
+                  height: "48px",
+                  borderRadius: "12px",
+                  background: "#4f46e5",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "24px",
+                  fontWeight: 700,
+                }}
+              >
+                JK
+              </div>
+            )}
             <div style={{ fontSize: "26px", fontWeight: 700 }}>{settings.journal_name}</div>
           </div>
 

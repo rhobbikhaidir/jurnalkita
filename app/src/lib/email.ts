@@ -1,4 +1,6 @@
-import nodemailer from "nodemailer";
+import fs from "fs";
+import path from "path";
+import nodemailer, { type SendMailOptions } from "nodemailer";
 import QRCode from "qrcode";
 import type { Article } from "./types";
 import { getSiteUrl } from "./seo";
@@ -23,8 +25,9 @@ export function buildArticleStatusEmailContent(opts: {
   event: "published" | "rejected";
   journalName: string;
   qrSrc: string;
+  logoSrc?: string;
 }): { subject: string; html: string; text: string; targetUrl: string } {
-  const { article, event, journalName, qrSrc } = opts;
+  const { article, event, journalName, qrSrc, logoSrc } = opts;
   const siteUrl = getSiteUrl();
   const authorName = article.authors[0]?.name || "Penulis";
   const authorsDisplay =
@@ -123,9 +126,11 @@ export function buildArticleStatusEmailContent(opts: {
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                 <tr>
                   <td style="width:44px;vertical-align:middle;">
-                    <div style="width:40px;height:40px;border-radius:10px;background:#4f46e5;color:#ffffff;font-weight:800;font-size:18px;line-height:40px;text-align:center;">
-                      JK
-                    </div>
+                    ${
+                      logoSrc
+                        ? `<img src="${logoSrc}" alt="${escapeHtml(journalName)}" width="42" height="42" style="display:block;border-radius:10px;border:1px solid rgba(255,255,255,0.22);" />`
+                        : `<div style="width:40px;height:40px;border-radius:10px;background:#4f46e5;color:#ffffff;font-weight:800;font-size:18px;line-height:40px;text-align:center;">JK</div>`
+                    }
                   </td>
                   <td style="padding-left:12px;vertical-align:middle;">
                     <div style="font-size:20px;font-weight:800;color:#ffffff;letter-spacing:-0.3px;">
@@ -260,11 +265,19 @@ export async function sendArticleStatusEmail(
   const pass = (process.env.SMTP_PASS || "").replace(/\s+/g, "").trim();
   const fromName = (process.env.SMTP_FROM_NAME || journalName).trim();
 
+  let logoBuffer: Buffer | null = null;
+  try {
+    logoBuffer = fs.readFileSync(path.join(process.cwd(), "public", "logo.png"));
+  } catch {
+    logoBuffer = null;
+  }
+
   const content = buildArticleStatusEmailContent({
     article,
     event,
     journalName,
     qrSrc: "cid:article-qr",
+    logoSrc: logoBuffer ? "cid:brand-logo" : undefined,
   });
 
   try {
@@ -279,20 +292,30 @@ export async function sendArticleStatusEmail(
       socketTimeout: 10000,
     });
 
+    const attachments: NonNullable<SendMailOptions["attachments"]> = [
+      {
+        filename: `qrcode-${article.tracking_code || article.id}.png`,
+        content: qrBuffer,
+        cid: "article-qr",
+        contentType: "image/png",
+      },
+    ];
+    if (logoBuffer) {
+      attachments.push({
+        filename: "jurnalkita-logo.png",
+        content: logoBuffer,
+        cid: "brand-logo",
+        contentType: "image/png",
+      });
+    }
+
     await transporter.sendMail({
       from: `"${fromName.replace(/"/g, "")}" <${user}>`,
       to: recipient,
       subject: content.subject,
       text: content.text,
       html: content.html,
-      attachments: [
-        {
-          filename: `qrcode-${article.tracking_code || article.id}.png`,
-          content: qrBuffer,
-          cid: "article-qr",
-          contentType: "image/png",
-        },
-      ],
+      attachments,
     });
 
     return { sent: true };

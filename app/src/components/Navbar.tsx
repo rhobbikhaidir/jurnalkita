@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BookOpen, Menu, Moon, Sun, Upload, X } from "lucide-react";
+import { Menu, Moon, Sun, Upload, X } from "lucide-react";
 
 export function Navbar({ journalName }: { journalName: string }) {
   const pathname = usePathname();
@@ -36,9 +36,12 @@ export function Navbar({ journalName }: { journalName: string }) {
     <header className="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-950/90 backdrop-blur">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-            <BookOpen className="w-5 h-5" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.png"
+            alt={journalName}
+            className="w-9 h-9 rounded-lg object-cover shrink-0 shadow-sm"
+          />
           <span className="font-bold text-base sm:text-lg tracking-tight truncate">
             {journalName}
           </span>

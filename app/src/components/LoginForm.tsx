@@ -39,9 +39,12 @@ export function LoginForm() {
   return (
     <div className="max-w-md mx-auto my-12 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
       <div className="flex items-center gap-3">
-        <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
-          <Lock className="w-5 h-5" />
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/logo.png"
+          alt="JurnalKita"
+          className="w-11 h-11 rounded-xl object-cover shadow-sm shrink-0"
+        />
         <div>
           <h1 className="font-bold text-xl">Masuk ke JurnalKita</h1>
           <p className="text-xs text-slate-500">Masuk untuk mengelola dan memoderasi publikasi artikel</p>

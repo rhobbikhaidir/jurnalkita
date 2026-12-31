@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, Mail, MessageCircle } from "lucide-react";
+import { Mail, MessageCircle } from "lucide-react";
 import { Plus_Jakarta_Sans, Source_Serif_4, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { getSettings } from "@/lib/db";
@@ -91,9 +91,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
               <div className="md:col-span-5 space-y-3">
                 <Link href="/" className="inline-flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm">
-                    <BookOpen className="w-4 h-4" />
-                  </div>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/logo.png"
+                    alt={settings.journal_name}
+                    className="w-8 h-8 rounded-lg object-cover shadow-sm"
+                  />
                   <span className="font-bold text-base tracking-tight text-slate-900 dark:text-white">
                     {settings.journal_name}
                   </span>

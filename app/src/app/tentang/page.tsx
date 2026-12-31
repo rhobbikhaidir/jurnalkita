@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { BookOpen, CheckCircle2, ClipboardCheck, Download, Headphones, Mail, MessageCircle, Upload } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, Download, Headphones, Mail, MessageCircle, Upload } from "lucide-react";
 import { getSettings } from "@/lib/db";
 import { buildWhatsAppHref } from "@/lib/citations";
 
@@ -19,9 +19,12 @@ export default async function AboutPage() {
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
-            <BookOpen className="w-6 h-6" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.png"
+            alt={settings.journal_name}
+            className="w-11 h-11 rounded-xl object-cover shadow-sm shrink-0"
+          />
           <div>
             <h1 className="font-serif text-2xl sm:text-3xl font-bold">{settings.journal_name}</h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">{settings.institution}</p>
