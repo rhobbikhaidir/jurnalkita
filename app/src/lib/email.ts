@@ -1,6 +1,4 @@
-import fs from "fs";
-import path from "path";
-import nodemailer, { type SendMailOptions } from "nodemailer";
+import nodemailer from "nodemailer";
 import QRCode from "qrcode";
 import type { Article } from "./types";
 import { getSiteUrl } from "./seo";
@@ -41,8 +39,8 @@ export function buildArticleStatusEmailContent(opts: {
     : `${siteUrl}/cek-status?code=${encodeURIComponent(article.tracking_code || "")}`;
 
   const subject = isPublished
-    ? `[${journalName}] Artikel Kamu Resmi Diterbitkan: ${article.title}`
-    : `[${journalName}] Permintaan Revisi Artikel: ${article.title}`;
+    ? `Artikel Anda Diterbitkan di ${journalName} — ${article.title}`
+    : `Catatan Revisi Artikel ${journalName} — ${article.title}`;
 
   const badgeBg = isPublished ? "#ecfdf5" : "#fff1f2";
   const badgeBorder = isPublished ? "#a7f3d0" : "#fecdd3";
@@ -265,23 +263,22 @@ export async function sendArticleStatusEmail(
   const pass = (process.env.SMTP_PASS || "").replace(/\s+/g, "").trim();
   const fromName = (process.env.SMTP_FROM_NAME || journalName).trim();
 
-  let logoBuffer: Buffer | null = null;
-  try {
-    logoBuffer = fs.readFileSync(path.join(process.cwd(), "public", "logo.png"));
-  } catch {
-    logoBuffer = null;
-  }
+  const siteUrl = getSiteUrl();
+  const isPublished = event === "published";
+  const qrSrc = isPublished
+    ? `${siteUrl}/api/qr?slug=${encodeURIComponent(article.slug)}`
+    : `${siteUrl}/api/qr?code=${encodeURIComponent(article.tracking_code || "")}`;
+  const logoSrc = `${siteUrl}/logo.png`;
 
   const content = buildArticleStatusEmailContent({
     article,
     event,
     journalName,
-    qrSrc: "cid:article-qr",
-    logoSrc: logoBuffer ? "cid:brand-logo" : undefined,
+    qrSrc,
+    logoSrc,
   });
 
   try {
-    const qrBuffer = await generateQrPngBuffer(content.targetUrl);
     const transporter = nodemailer.createTransport({
       host,
       port,
@@ -292,30 +289,13 @@ export async function sendArticleStatusEmail(
       socketTimeout: 10000,
     });
 
-    const attachments: NonNullable<SendMailOptions["attachments"]> = [
-      {
-        filename: `qrcode-${article.tracking_code || article.id}.png`,
-        content: qrBuffer,
-        cid: "article-qr",
-        contentType: "image/png",
-      },
-    ];
-    if (logoBuffer) {
-      attachments.push({
-        filename: "jurnalkita-logo.png",
-        content: logoBuffer,
-        cid: "brand-logo",
-        contentType: "image/png",
-      });
-    }
-
     await transporter.sendMail({
       from: `"${fromName.replace(/"/g, "")}" <${user}>`,
+      replyTo: user,
       to: recipient,
       subject: content.subject,
       text: content.text,
       html: content.html,
-      attachments,
     });
 
     return { sent: true };
