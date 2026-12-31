@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { CheckCircle2, ClipboardCheck, Download, Headphones, Mail, MessageCircle, Upload } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, Download, Headphones, Mail, MessageCircle, Sparkles, Upload } from "lucide-react";
 import { getSettings } from "@/lib/db";
 import { buildWhatsAppHref } from "@/lib/citations";
 
@@ -14,6 +14,13 @@ export const metadata: Metadata = {
 
 export default async function AboutPage() {
   const settings = await getSettings();
+  const primaryWaContact = settings.admin_contacts.find((c) => c.whatsapp);
+  const promoWaHref = primaryWaContact?.whatsapp
+    ? buildWhatsAppHref(
+        primaryWaContact.whatsapp,
+        `Halo ${primaryWaContact.name}, saya ingin mendapatkan Kode Akses Submit Artikel (Promo Rp 15.000/artikel) di ${settings.journal_name}.`
+      )
+    : "";
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -76,6 +83,96 @@ export default async function AboutPage() {
             <ClipboardCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
             Cek Status Pengajuan
           </Link>
+        </div>
+      </div>
+
+      {/* Biaya & Alur Publikasi Card */}
+      <div
+        id="biaya"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-bold text-lg">Biaya &amp; Alur Publikasi</h2>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                Terbuka untuk publikasi artikel ilmiah, makalah, dan tugas kuliah mahasiswa.
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 text-xs sm:text-sm font-bold">
+            PROMO Rp 15.000 / Artikel
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm text-slate-600 dark:text-slate-300">
+          <div className="flex items-start gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+            <span>Link publikasi resmi &amp; PDF viewer modern (HP &amp; desktop)</span>
+          </div>
+          <div className="flex items-start gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+            <span>ID Publikasi otomatis &amp; generator sitasi (APA, IEEE, BibTeX)</span>
+          </div>
+          <div className="flex items-start gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+            <span>Notifikasi email resmi + QR Code artikel siap scan</span>
+          </div>
+          <div className="flex items-start gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+            <span>Halaman profil penulis, cek status &amp; SEO Google Scholar</span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          {[
+            {
+              step: "1",
+              title: "Hubungi Admin & Kirim Bukti",
+              desc: "Chat pengelola via WhatsApp untuk info pembayaran dan kirimkan bukti transfer.",
+            },
+            {
+              step: "2",
+              title: "Terima Kode Akses",
+              desc: "Pengelola langsung mengirimkan Kode Akses (1× pakai) ke WhatsApp kamu.",
+            },
+            {
+              step: "3",
+              title: "Submit & Terbit",
+              desc: "Unggah naskah PDF di halaman Submit Artikel. Setelah di-ACC, artikel langsung terbit!",
+            },
+          ].map((item) => (
+            <div
+              key={item.step}
+              className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-1"
+            >
+              <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold">
+                {item.step}
+              </span>
+              <h3 className="font-semibold text-sm text-slate-900 dark:text-white pt-1">{item.title}</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{item.desc}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            * Gratis bagi kelas mitra atau pemegang Kode Akses Kelas gratis dari pengelola.
+          </p>
+          {promoWaHref && (
+            <a
+              href={promoWaHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors"
+            >
+              <MessageCircle className="w-4 h-4" />
+              Dapatkan Kode Akses via WA
+            </a>
+          )}
         </div>
       </div>
 

@@ -70,6 +70,7 @@ export interface ClassCode {
   course: string;
   lecturer: string;
   is_active: number;
+  max_uses: number;
   created_at: string;
   article_count: number;
 }

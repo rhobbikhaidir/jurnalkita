@@ -127,6 +127,7 @@ async function initSchema(): Promise<void> {
     ALTER TABLE articles ADD COLUMN IF NOT EXISTS contact_email TEXT NOT NULL DEFAULT '';
     ALTER TABLE articles ADD COLUMN IF NOT EXISTS tracking_code TEXT NOT NULL DEFAULT '';
     ALTER TABLE articles ADD COLUMN IF NOT EXISTS pub_code TEXT NOT NULL DEFAULT '';
+    ALTER TABLE class_codes ADD COLUMN IF NOT EXISTS max_uses INTEGER NOT NULL DEFAULT 0;
     CREATE UNIQUE INDEX IF NOT EXISTS idx_articles_tracking_code ON articles (LOWER(tracking_code)) WHERE tracking_code <> '';
   `);
 
@@ -894,7 +895,7 @@ export async function findClassCodeByValue(code: string): Promise<ClassCode | nu
   const clean = code.trim();
   if (!clean) return null;
   const res = await getPool().query(
-    `SELECT cc.id, cc.code, cc.class_name, cc.course, cc.lecturer, cc.is_active, cc.created_at,
+    `SELECT cc.id, cc.code, cc.class_name, cc.course, cc.lecturer, cc.is_active, cc.max_uses, cc.created_at,
        (SELECT COUNT(*)::int FROM articles a WHERE a.class_code_id = cc.id) AS article_count
      FROM class_codes cc
      WHERE LOWER(cc.code) = LOWER($1)
@@ -910,6 +911,7 @@ export async function findClassCodeByValue(code: string): Promise<ClassCode | nu
     course: String(r.course || ""),
     lecturer: String(r.lecturer || ""),
     is_active: Number(r.is_active),
+    max_uses: Number(r.max_uses || 0),
     created_at: String(r.created_at),
     article_count: Number(r.article_count || 0),
   };
@@ -952,7 +954,7 @@ export async function listClassCodes(opts: {
   const offIdx = params.length + 2;
 
   const listRes = await pool.query(
-    `SELECT cc.id, cc.code, cc.class_name, cc.course, cc.lecturer, cc.is_active, cc.created_at,
+    `SELECT cc.id, cc.code, cc.class_name, cc.course, cc.lecturer, cc.is_active, cc.max_uses, cc.created_at,
        (SELECT COUNT(*)::int FROM articles a WHERE a.class_code_id = cc.id) AS article_count
      FROM class_codes cc
      ${whereClause}
@@ -968,6 +970,7 @@ export async function listClassCodes(opts: {
     course: String(r.course || ""),
     lecturer: String(r.lecturer || ""),
     is_active: Number(r.is_active),
+    max_uses: Number(r.max_uses || 0),
     created_at: String(r.created_at),
     article_count: Number(r.article_count || 0),
   }));

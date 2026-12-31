@@ -107,24 +107,32 @@ export async function POST(req: NextRequest) {
 
     let matchedClassCodeId: number | null = null;
     let matchedClassName = "";
+    let matchedMaxUses = 0;
     let defaultLecturer = "";
     if (!quickPublish) {
       const submitCode = String(form.get("submitCode") || "").trim();
       const matched = await findClassCodeByValue(submitCode);
       if (!matched) {
         return NextResponse.json(
-          { error: "Kode akses kelas tidak valid. Minta kode akses ke pengelola/admin kelas." },
+          { error: "Kode akses / voucher tidak valid. Hubungi pengelola untuk mendapatkan kode akses." },
           { status: 403 }
         );
       }
       if (!matched.is_active) {
         return NextResponse.json(
-          { error: `Kode akses kelas "${matched.class_name}" sedang dinonaktifkan.` },
+          { error: `Kode akses "${matched.code}" sudah tidak aktif atau sudah terpakai.` },
+          { status: 403 }
+        );
+      }
+      if (matched.max_uses > 0 && matched.article_count >= matched.max_uses) {
+        return NextResponse.json(
+          { error: `Kode akses / voucher "${matched.code}" sudah mencapai batas pemakaian (${matched.max_uses}× pakai).` },
           { status: 403 }
         );
       }
       matchedClassCodeId = matched.id;
       matchedClassName = matched.class_name;
+      matchedMaxUses = matched.max_uses;
       defaultLecturer = matched.lecturer || "";
     }
 
@@ -278,6 +286,17 @@ export async function POST(req: NextRequest) {
       "UPDATE articles SET tracking_code = $1, pub_code = $2 WHERE id = $3",
       [trackingCode, pubCode, newId]
     );
+
+    if (matchedClassCodeId && matchedMaxUses > 0) {
+      await pool.query(
+        `UPDATE class_codes
+         SET is_active = 0
+         WHERE id = $1
+           AND max_uses > 0
+           AND (SELECT COUNT(*)::int FROM articles WHERE class_code_id = $1) >= max_uses`,
+        [matchedClassCodeId]
+      );
+    }
 
     if (!quickPublish) {
       let categoryName = customCategoryRaw;

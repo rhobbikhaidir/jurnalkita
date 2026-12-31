@@ -7,11 +7,13 @@ import {
   ChevronRight,
   Copy,
   KeyRound,
+  MessageCircle,
   Pencil,
   Plus,
   Power,
   Search,
   Sparkles,
+  Ticket,
   Trash2,
   X,
 } from "lucide-react";
@@ -33,6 +35,15 @@ function generateRandomCode(className: string): string {
   return `${prefix}-${suffix}`;
 }
 
+function generateVoucherCode(): string {
+  const chars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+  let suffix = "";
+  for (let i = 0; i < 6; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `JK-${suffix}`;
+}
+
 export function ClassCodesPanel({ onNotify }: { onNotify: (msg: string) => void }) {
   const [items, setItems] = useState<ClassCode[]>([]);
   const [total, setTotal] = useState(0);
@@ -49,8 +60,15 @@ export function ClassCodesPanel({ onNotify }: { onNotify: (msg: string) => void 
   const [course, setCourse] = useState("");
   const [lecturer, setLecturer] = useState("");
   const [code, setCode] = useState("");
+  const [maxUses, setMaxUses] = useState("0");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
+
+  // Quick 1x Voucher generator state
+  const [voucherNote, setVoucherNote] = useState("");
+  const [generatingVoucher, setGeneratingVoucher] = useState(false);
+  const [lastVoucher, setLastVoucher] = useState<{ code: string; label: string } | null>(null);
+  const [copiedLast, setCopiedLast] = useState<"code" | "wa" | null>(null);
 
   // Edit modal & copy feedback
   const [editing, setEditing] = useState<ClassCode | null>(null);
@@ -98,6 +116,7 @@ export function ClassCodesPanel({ onNotify }: { onNotify: (msg: string) => void 
           class_name: className,
           course,
           lecturer,
+          max_uses: Number(maxUses) || 0,
           is_active: true,
         }),
       });
@@ -109,12 +128,65 @@ export function ClassCodesPanel({ onNotify }: { onNotify: (msg: string) => void 
         setCourse("");
         setLecturer("");
         setCode("");
+        setMaxUses("0");
         setPage(1);
-        onNotify(`Kode kelas "${data.code}" berhasil dibuat.`);
+        onNotify(`Kode "${data.code}" berhasil dibuat.`);
         loadData();
       }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleQuickVoucher = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGeneratingVoucher(true);
+    try {
+      const label = voucherNote.trim()
+        ? `Voucher — ${voucherNote.trim()}`
+        : "Voucher Publikasi (1× Pakai)";
+      const voucherCode = generateVoucherCode();
+      const res = await fetch("/api/editorial/class-codes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: voucherCode,
+          class_name: label,
+          course: "Promo Rp 15.000",
+          lecturer: "",
+          max_uses: 1,
+          is_active: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        onNotify(data.error || "Gagal membuat voucher.");
+      } else {
+        setLastVoucher({ code: data.code, label });
+        setVoucherNote("");
+        setPage(1);
+        onNotify(`Voucher 1× pakai "${data.code}" siap dibagikan!`);
+        loadData();
+      }
+    } finally {
+      setGeneratingVoucher(false);
+    }
+  };
+
+  const copyLastVoucher = async (mode: "code" | "wa") => {
+    if (!lastVoucher) return;
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "https://jurnalkita.rhoka.my.id";
+    const text =
+      mode === "code"
+        ? lastVoucher.code
+        : `Terima kasih! Pembayaran kamu sudah kami terima.\n\nIni Kode Akses (1× pakai) untuk submit artikel di JurnalKita:\n*${lastVoucher.code}*\n\nSilakan unggah naskah PDF di:\n${origin}/submit`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedLast(mode);
+      setTimeout(() => setCopiedLast(null), 2000);
+    } catch {
+      // ignore
     }
   };
 
@@ -143,6 +215,7 @@ export function ClassCodesPanel({ onNotify }: { onNotify: (msg: string) => void 
         class_name: editing.class_name,
         course: editing.course,
         lecturer: editing.lecturer,
+        max_uses: Number(editing.max_uses || 0),
         is_active: editing.is_active === 1,
       }),
     });
@@ -180,6 +253,70 @@ export function ClassCodesPanel({ onNotify }: { onNotify: (msg: string) => void 
 
   return (
     <div className="space-y-6">
+      {/* Quick 1x Voucher Generator Card */}
+      <div className="bg-gradient-to-br from-emerald-50 to-indigo-50/60 dark:from-emerald-950/30 dark:to-indigo-950/30 border border-emerald-200/80 dark:border-emerald-900/70 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <Ticket className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-bold text-base">Buat Voucher 1× Pakai (Promo Rp 15.000)</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Otomatis nonaktif setelah dipakai 1 kali submit — aman anti-bocor untuk pembeli umum.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <form onSubmit={handleQuickVoucher} className="flex flex-col sm:flex-row gap-2.5">
+          <input
+            type="text"
+            value={voucherNote}
+            onChange={(e) => setVoucherNote(e.target.value)}
+            placeholder="Catatan pembeli (opsional, mis. Budi TI-4B)"
+            className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+          <button
+            type="submit"
+            disabled={generatingVoucher}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold shadow-sm transition-colors shrink-0"
+          >
+            <Sparkles className="w-4 h-4" />
+            {generatingVoucher ? "Membuat..." : "Buat Voucher 1× Pakai"}
+          </button>
+        </form>
+
+        {lastVoucher && (
+          <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="block text-[11px] text-slate-500">{lastVoucher.label}</span>
+              <code className="font-mono text-lg font-bold text-emerald-700 dark:text-emerald-300">
+                {lastVoucher.code}
+              </code>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => copyLastVoucher("code")}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold"
+              >
+                {copiedLast === "code" ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedLast === "code" ? "Kode Tersalin" : "Salin Kode"}
+              </button>
+              <button
+                type="button"
+                onClick={() => copyLastVoucher("wa")}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+              >
+                {copiedLast === "wa" ? <Check className="w-3.5 h-3.5" /> : <MessageCircle className="w-3.5 h-3.5" />}
+                {copiedLast === "wa" ? "Pesan Tersalin!" : "Salin Pesan Balasan WA"}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Add Class Code Card */}
       <form
         onSubmit={handleAdd}
@@ -262,14 +399,25 @@ export function ClassCodesPanel({ onNotify }: { onNotify: (msg: string) => void 
           </div>
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="w-full sm:w-56">
+            <StyledSelect
+              aria-label="Batas pemakaian kode"
+              value={maxUses}
+              onChange={setMaxUses}
+              options={[
+                { value: "0", label: "Unlimited (Kode Kelas)" },
+                { value: "1", label: "1× Pakai (Voucher)" },
+              ]}
+            />
+          </div>
           <button
             type="submit"
             disabled={submitting}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-semibold shadow-sm transition-colors"
           >
             <Plus className="w-4 h-4" />
-            {submitting ? "Menyimpan..." : "Tambah Kode Kelas"}
+            {submitting ? "Menyimpan..." : "Tambah Kode Akses"}
           </button>
         </div>
       </form>
@@ -386,20 +534,35 @@ export function ClassCodesPanel({ onNotify }: { onNotify: (msg: string) => void 
                       {item.lecturer || <span className="text-slate-400">-</span>}
                     </td>
                     <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                      <span className="inline-flex items-center justify-center min-w-[28px] px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
-                        {item.article_count}
-                      </span>
+                      <div className="inline-flex flex-col items-center gap-0.5">
+                        <span className="inline-flex items-center justify-center min-w-[28px] px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                          {item.max_uses > 0
+                            ? `${item.article_count}/${item.max_uses}`
+                            : item.article_count}
+                        </span>
+                        {item.max_uses > 0 && (
+                          <span className="text-[10px] font-semibold text-violet-600 dark:text-violet-400">
+                            {item.max_uses}× Pakai
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                          item.is_active === 1
-                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-                            : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                        }`}
-                      >
-                        {item.is_active === 1 ? "Aktif" : "Nonaktif"}
-                      </span>
+                      {item.max_uses > 0 && item.article_count >= item.max_uses ? (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                          Terpakai
+                        </span>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                            item.is_active === 1
+                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                              : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                          }`}
+                        >
+                          {item.is_active === 1 ? "Aktif" : "Nonaktif"}
+                        </span>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap text-right">
                       <div className="inline-flex items-center gap-1.5">
@@ -521,6 +684,17 @@ export function ClassCodesPanel({ onNotify }: { onNotify: (msg: string) => void 
                 value={editing.lecturer}
                 onChange={(e) => setEditing({ ...editing, lecturer: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Batas Pemakaian</label>
+              <StyledSelect
+                value={editing.max_uses > 0 ? "1" : "0"}
+                onChange={(v) => setEditing({ ...editing, max_uses: Number(v) || 0 })}
+                options={[
+                  { value: "0", label: "Unlimited (Kode Kelas)" },
+                  { value: "1", label: "1× Pakai (Voucher)" },
+                ]}
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">

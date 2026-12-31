@@ -35,6 +35,8 @@ export async function POST(req: NextRequest) {
   const course = String(body.course || "").trim();
   const lecturer = String(body.lecturer || "").trim();
   const isActive = body.is_active === false ? 0 : 1;
+  const maxUsesRaw = Number(body.max_uses ?? 0);
+  const maxUses = Number.isFinite(maxUsesRaw) && maxUsesRaw > 0 ? Math.min(10000, Math.floor(maxUsesRaw)) : 0;
 
   if (code.length < 3 || code.length > 32) {
     return NextResponse.json({ error: "Kode kelas harus 3–32 karakter." }, { status: 400 });
@@ -46,15 +48,15 @@ export async function POST(req: NextRequest) {
     );
   }
   if (!className) {
-    return NextResponse.json({ error: "Nama kelas wajib diisi." }, { status: 400 });
+    return NextResponse.json({ error: "Nama kelas / label wajib diisi." }, { status: 400 });
   }
 
   try {
     const res = await getPool().query(
-      "INSERT INTO class_codes (code, class_name, course, lecturer, is_active, created_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
-      [code, className, course, lecturer, isActive, new Date().toISOString()]
+      "INSERT INTO class_codes (code, class_name, course, lecturer, is_active, max_uses, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
+      [code, className, course, lecturer, isActive, maxUses, new Date().toISOString()]
     );
-    return NextResponse.json({ id: Number(res.rows[0].id), code }, { status: 201 });
+    return NextResponse.json({ id: Number(res.rows[0].id), code, max_uses: maxUses }, { status: 201 });
   } catch {
     return NextResponse.json(
       { error: `Kode "${code}" sudah terdaftar. Gunakan kode lain.` },
@@ -77,7 +79,7 @@ export async function PATCH(req: NextRequest) {
   const pool = getPool();
   const existingRes = await pool.query("SELECT * FROM class_codes WHERE id = $1 LIMIT 1", [id]);
   const existing = existingRes.rows[0] as
-    | { id: number; code: string; class_name: string; course: string; lecturer: string; is_active: number }
+    | { id: number; code: string; class_name: string; course: string; lecturer: string; is_active: number; max_uses?: number }
     | undefined;
   if (!existing) {
     return NextResponse.json({ error: "Kode kelas tidak ditemukan." }, { status: 404 });
@@ -92,18 +94,22 @@ export async function PATCH(req: NextRequest) {
   const nextLecturer = typeof body.lecturer === "string" ? body.lecturer.trim() : existing.lecturer;
   const nextActive =
     body.is_active !== undefined ? (body.is_active ? 1 : 0) : existing.is_active;
+  const nextMaxUses =
+    body.max_uses !== undefined
+      ? Math.max(0, Math.min(10000, Math.floor(Number(body.max_uses) || 0)))
+      : Number(existing.max_uses || 0);
 
   if (nextCode.length < 3 || !/^[A-Z0-9_-]+$/.test(nextCode)) {
     return NextResponse.json({ error: "Format kode kelas tidak valid." }, { status: 400 });
   }
   if (!nextName) {
-    return NextResponse.json({ error: "Nama kelas wajib diisi." }, { status: 400 });
+    return NextResponse.json({ error: "Nama kelas / label wajib diisi." }, { status: 400 });
   }
 
   try {
     await pool.query(
-      "UPDATE class_codes SET code = $1, class_name = $2, course = $3, lecturer = $4, is_active = $5 WHERE id = $6",
-      [nextCode, nextName, nextCourse, nextLecturer, nextActive, id]
+      "UPDATE class_codes SET code = $1, class_name = $2, course = $3, lecturer = $4, is_active = $5, max_uses = $6 WHERE id = $7",
+      [nextCode, nextName, nextCourse, nextLecturer, nextActive, nextMaxUses, id]
     );
     return NextResponse.json({ updated: true });
   } catch {
