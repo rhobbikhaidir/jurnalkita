@@ -1,0 +1,30 @@
+# Environment & secrets (NEVER commit real .env)
+.env
+.env.*
+!.env.example
+
+# Database files & backups
+pgdata/
+backups/
+*.sql
+*.sql.gz
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Uploaded user PDFs (keep templates/)
+data/pdfs/
+
+# Next.js / Node
+app/node_modules/
+app/.next/
+app/out/
+npm-debug.log*
+*.tsbuildinfo
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
