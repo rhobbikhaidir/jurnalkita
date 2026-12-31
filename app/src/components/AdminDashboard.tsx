@@ -162,7 +162,9 @@ export function AdminDashboard({
       body: JSON.stringify({ status, review_note: reviewNote }),
     });
     if (res.ok) {
-      showToast(`Status artikel diubah menjadi ${status.toUpperCase()}.`);
+      const data = await res.json().catch(() => ({}));
+      const emailSuffix = data.emailSent ? " • Email otomatis terkirim ke penulis!" : "";
+      showToast(`Status artikel diubah menjadi ${status.toUpperCase()}${emailSuffix}`);
       loadAll();
     }
   };

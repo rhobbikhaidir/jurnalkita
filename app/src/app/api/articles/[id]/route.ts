@@ -1,8 +1,9 @@
 import fs from "fs";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
-import { ensureSchema, getArticleById, getPdfDir, getPool } from "@/lib/db";
+import { ensureSchema, getArticleById, getPdfDir, getPool, getSettings } from "@/lib/db";
 import { isAdminAuthenticated } from "@/lib/auth";
+import { sendArticleStatusEmail } from "@/lib/email";
 import type { ArticleStatus } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -107,7 +108,21 @@ export async function PATCH(
     ]
   );
 
-  return NextResponse.json({ article: await getArticleById(id, true) });
+  const updated = await getArticleById(id, true);
+  let emailSent = false;
+
+  if (
+    updated &&
+    updated.contact_email &&
+    existing.status !== status &&
+    (status === "published" || status === "rejected")
+  ) {
+    const settings = await getSettings();
+    const res = await sendArticleStatusEmail(updated, status, settings.journal_name);
+    emailSent = res.sent;
+  }
+
+  return NextResponse.json({ article: updated, emailSent });
 }
 
 export async function DELETE(
